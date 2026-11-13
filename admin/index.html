@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Darkroom · Admin</title>
+  <meta name="theme-color" content="#0D0C0A">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0C0A'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23E2341D'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..600,0..100;1,9..144,300..600,0..100&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <!-- Sign in -->
+  <main class="login" id="login" hidden>
+    <form class="login__card" autocomplete="on">
+      <p class="mono login__eyebrow"><span class="dot" aria-hidden="true"></span> Safelight on</p>
+      <h1 class="login__title">Dark<em>room</em></h1>
+      <p class="login__sub">Sign in to develop your site: upload photographs, write the stories, publish.</p>
+      <label class="field">
+        <span class="mono">Password</span>
+        <input type="password" name="password" autocomplete="current-password" required autofocus>
+      </label>
+      <button class="btn btn--paper" type="submit">Enter the darkroom</button>
+      <p class="login__msg" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- Editor -->
+  <div class="app" id="app" hidden>
+    <aside class="side">
+      <div class="side__brand">
+        <span class="side__mark">Dark<em>room</em></span>
+        <span class="mono side__site js-site-name"></span>
+      </div>
+      <nav class="side__nav" aria-label="Sections">
+        <button type="button" data-view="rolls"><span class="mono">01</span>Rolls</button>
+        <button type="button" data-view="hero"><span class="mono">02</span>Hero tray</button>
+        <button type="button" data-view="studio"><span class="mono">03</span>Studio</button>
+        <button type="button" data-view="profile"><span class="mono">04</span>Profile &amp; contact</button>
+        <button type="button" data-view="brief"><span class="mono">05</span>Booking form</button>
+        <button type="button" data-view="history"><span class="mono">06</span>History</button>
+      </nav>
+      <div class="side__foot">
+        <a href="/" target="_blank" rel="noopener" class="side__link">View live site ↗</a>
+        <button type="button" class="side__link js-logout">Sign out</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="bar">
+        <div class="bar__title">
+          <span class="mono bar__crumb js-crumb"></span>
+          <h2 class="js-title"></h2>
+        </div>
+        <div class="bar__actions">
+          <span class="status js-status" role="status"></span>
+          <button type="button" class="btn btn--ghost js-discard" hidden>Discard</button>
+          <button type="button" class="btn btn--ghost js-preview">Preview</button>
+          <button type="button" class="btn btn--ink js-publish">Publish</button>
+        </div>
+      </header>
+      <div class="banner js-banner" hidden></div>
+      <section class="view js-view" aria-live="polite"></section>
+    </div>
+  </div>
+
+  <div class="toast js-toast" role="status" aria-live="polite"></div>
+  <input type="file" class="js-file" accept="image/*" multiple hidden>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

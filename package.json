@@ -1,0 +1,18 @@
+{
+  "name": "darkroom-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Photographer portfolio with a developing-tray hero, contact-sheet index and a built-in admin (Darkroom).",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "shoot": "node tools/shoot.mjs http://localhost:5173/ shots"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.11.2",
+    "pg": "^8.23.1"
+  }
+}

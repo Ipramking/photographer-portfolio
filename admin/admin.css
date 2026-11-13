@@ -195,6 +195,21 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 .portrait__img { position: relative; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: var(--ink); cursor: crosshair; }
 .portrait__img img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
+/* settings */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.swatch { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px 0 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); font-size: 13.5px; cursor: pointer; }
+.swatch span { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(13, 12, 10, .2); }
+.swatch.is-on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.swatch--custom { position: relative; }
+.swatch--custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.toggles { display: flex; flex-direction: column; gap: 16px; }
+.range { display: flex; align-items: center; gap: 14px; }
+.range input { flex: 1; accent-color: var(--ink); min-height: 32px; }
+.range output { font: 500 13px var(--f-mono); min-width: 4ch; }
+.picker button.is-picked { outline: 3px solid var(--safe); outline-offset: 2px; }
+.picker button.is-picked img { opacity: 1; }
+.picker button.is-picked::after { content: 'Share image'; }
+
 /* history */
 .history { display: flex; flex-direction: column; gap: 8px; }
 .history li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }

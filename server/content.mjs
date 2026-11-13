@@ -128,6 +128,43 @@ export function sanitize(input) {
       length: list(b.length),
       use: list(b.use),
     },
+    settings: settings(d.settings),
+    seo: {
+      title: str(d.seo && d.seo.title, 90),
+      description: str(d.seo && d.seo.description, 200),
+      image: imgUrl(d.seo && d.seo.image),
+    },
+  };
+}
+
+// Site behaviour the photographer controls from Darkroom → Settings. Missing keys fall back to these defaults.
+export const DEFAULT_SETTINGS = {
+  accent: '#E2341D',
+  preloader: true,
+  cursor: true,
+  smoothScroll: true,
+  heroAutoplay: true,
+  heroHold: 6.5,
+  showStudio: true,
+  showBooking: true,
+  briefEndpoint: '',
+};
+
+function settings(input) {
+  const s = input && typeof input === 'object' ? input : {};
+  const bool = (k) => (typeof s[k] === 'boolean' ? s[k] : DEFAULT_SETTINGS[k]);
+  const hold = Number(s.heroHold);
+  const endpoint = str(s.briefEndpoint, 300);
+  return {
+    accent: /^#[0-9a-f]{6}$/i.test(s.accent || '') ? s.accent.toUpperCase() : DEFAULT_SETTINGS.accent,
+    preloader: bool('preloader'),
+    cursor: bool('cursor'),
+    smoothScroll: bool('smoothScroll'),
+    heroAutoplay: bool('heroAutoplay'),
+    heroHold: Number.isFinite(hold) ? Math.min(20, Math.max(3, Math.round(hold * 2) / 2)) : DEFAULT_SETTINGS.heroHold,
+    showStudio: bool('showStudio'),
+    showBooking: bool('showBooking'),
+    briefEndpoint: /^https:\/\/[^\s"'<>]+$/.test(endpoint) ? endpoint : '',
   };
 }
 
@@ -137,5 +174,6 @@ export function referencedFiles(d) {
   const add = (f) => f && [f.src, f.sm].forEach((u) => u && out.add(u));
   (d.rolls || []).forEach((r) => (r.frames || []).forEach(add));
   if (d.studio) add(d.studio.portrait);
+  if (d.seo && d.seo.image) out.add(d.seo.image);
   return out;
 }

@@ -9,7 +9,7 @@
 //   POST /api/admin/upload            raw image body (webp/jpeg/png) → { url }
 //   GET  /api/admin/history           [{ version, savedAt }]
 //   GET  /api/admin/history/:version  { data }
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { loadSeed, referencedFiles, sanitize } from './content.mjs';
 import { fileURLToPath } from 'node:url';
 import { localStorage } from './storage-local.mjs';
@@ -35,19 +35,39 @@ let seed;
 const getSeed = () => (seed ||= loadSeed());
 
 /* ── auth ─────────────────────────────────────────────────────────────── */
+// The photographer can replace the ADMIN_PASSWORD from Darkroom → Settings. Their password is stored as a
+// scrypt hash next to the content. ADMIN_PASSWORD_RESET=true makes the server ignore it again (recovery).
 const sha = (s) => createHash('sha256').update(String(s)).digest();
-const secret = () => process.env.SESSION_SECRET || sha(`darkroom:${process.env.ADMIN_PASSWORD || ''}`).toString('hex');
 const b64 = (s) => Buffer.from(s).toString('base64url');
+const scryptAsync = (pw, salt) => new Promise((ok, fail) => scrypt(String(pw), salt, 64, (e, k) => (e ? fail(e) : ok(k))));
 
-function sign(payload) {
-  const body = b64(JSON.stringify(payload));
-  return `${body}.${createHmac('sha256', secret()).update(body).digest('base64url')}`;
+async function authRecord() {
+  if (process.env.ADMIN_PASSWORD_RESET === 'true') return null;
+  const store = await getStorage();
+  return (await store.getAuth().catch(() => null)) || null;
 }
-function verify(token) {
-  if (!token || !process.env.ADMIN_PASSWORD) return false;
+// Changing the password or "sign out everywhere" bumps `version`, which invalidates every old session.
+const secret = (rec) =>
+  sha(`darkroom:${process.env.SESSION_SECRET || process.env.ADMIN_PASSWORD || ''}:${rec ? `${rec.salt}:${rec.version}` : '0'}`).toString('hex');
+const configured = (rec) => !!(rec && rec.hash) || !!process.env.ADMIN_PASSWORD;
+
+async function passwordOk(password, rec) {
+  if (rec && rec.hash) {
+    const got = await scryptAsync(password || '', Buffer.from(rec.salt, 'hex'));
+    return timingSafeEqual(got, Buffer.from(rec.hash, 'hex'));
+  }
+  return !!process.env.ADMIN_PASSWORD && timingSafeEqual(sha(password || ''), sha(process.env.ADMIN_PASSWORD));
+}
+
+function sign(payload, rec) {
+  const body = b64(JSON.stringify(payload));
+  return `${body}.${createHmac('sha256', secret(rec)).update(body).digest('base64url')}`;
+}
+function verify(token, rec) {
+  if (!token || !configured(rec)) return false;
   const [body, sig] = token.split('.');
   if (!body || !sig) return false;
-  const want = createHmac('sha256', secret()).update(body).digest();
+  const want = createHmac('sha256', secret(rec)).update(body).digest();
   const got = Buffer.from(sig, 'base64url');
   if (got.length !== want.length || !timingSafeEqual(got, want)) return false;
   try {
@@ -144,7 +164,9 @@ export async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const route = (url.searchParams.get('route') != null ? `/api/${url.searchParams.get('route')}` : url.pathname).replace(/\/+$/, '');
   const method = req.method;
-  const authed = verify(cookies(req)[COOKIE]);
+  const rec = await authRecord();
+  const authed = verify(cookies(req)[COOKIE], rec);
+  const newSession = () => sessionCookie(req, sign({ exp: Date.now() + SESSION_DAYS * 864e5, n: randomBytes(6).toString('hex') }, rec), SESSION_DAYS * 86400);
 
   try {
     if (route === '/api/content' && method === 'GET') {
@@ -156,24 +178,23 @@ export async function handle(req, res) {
     }
 
     if (route === '/api/session' && method === 'GET') {
-      return send(res, 200, { authed, configured: !!process.env.ADMIN_PASSWORD });
+      return send(res, 200, { authed, configured: configured(rec), custom: !!(rec && rec.hash) });
     }
 
     if (route === '/api/login' && method === 'POST') {
       if (!sameSite(req)) return send(res, 403, { error: 'Forbidden' });
-      if (!process.env.ADMIN_PASSWORD) return send(res, 503, { error: 'Set ADMIN_PASSWORD on the server first.' });
+      if (!configured(rec)) return send(res, 503, { error: 'Set ADMIN_PASSWORD on the server first.' });
       const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '?').split(',')[0].trim();
       if (throttled(ip)) return send(res, 429, { error: 'Too many attempts. Try again in a few minutes.' });
       const { password } = await readJson(req);
-      const ok = timingSafeEqual(sha(password || ''), sha(process.env.ADMIN_PASSWORD));
+      const ok = await passwordOk(password, rec);
       if (!ok) {
         attempts.get(ip).push(Date.now());
         await new Promise((r) => setTimeout(r, 400));
         return send(res, 401, { error: 'That password didn’t develop. Try again.' });
       }
       attempts.delete(ip);
-      const token = sign({ exp: Date.now() + SESSION_DAYS * 864e5, n: randomBytes(6).toString('hex') });
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, token, SESSION_DAYS * 86400) });
+      return send(res, 200, { ok: true }, { 'Set-Cookie': newSession() });
     }
 
     if (route === '/api/logout' && method === 'POST') {
@@ -219,6 +240,27 @@ export async function handle(req, res) {
         const name = `${Date.now().toString(36)}-${randomBytes(6).toString('hex')}.${TYPES[type]}`;
         const fileUrl = await store.putFile(name, buf, type);
         return send(res, 200, { url: fileUrl });
+      }
+
+      if (route === '/api/admin/password' && method === 'POST') {
+        const { current, next } = await readJson(req);
+        if (!(await passwordOk(current, rec))) return send(res, 400, { error: 'Your current password isn’t right.' });
+        if (typeof next !== 'string' || next.length < 10) return send(res, 400, { error: 'Use at least 10 characters for the new password.' });
+        if (next.length > 200) return send(res, 400, { error: 'That password is too long.' });
+        const salt = randomBytes(16);
+        const hash = await scryptAsync(next, salt);
+        const updated = { hash: hash.toString('hex'), salt: salt.toString('hex'), version: ((rec && rec.version) || 0) + 1, updatedAt: new Date().toISOString() };
+        await store.setAuth(updated);
+        const cookie = sessionCookie(req, sign({ exp: Date.now() + SESSION_DAYS * 864e5, n: randomBytes(6).toString('hex') }, updated), SESSION_DAYS * 86400);
+        return send(res, 200, { ok: true }, { 'Set-Cookie': cookie });
+      }
+
+      if (route === '/api/admin/signout-all' && method === 'POST') {
+        const base = rec || { salt: randomBytes(16).toString('hex'), version: 0 };
+        const updated = { ...base, version: (base.version || 0) + 1, updatedAt: new Date().toISOString() };
+        await store.setAuth(updated);
+        const cookie = sessionCookie(req, sign({ exp: Date.now() + SESSION_DAYS * 864e5, n: randomBytes(6).toString('hex') }, updated), SESSION_DAYS * 86400);
+        return send(res, 200, { ok: true }, { 'Set-Cookie': cookie });
       }
 
       if (route === '/api/admin/history' && method === 'GET') {

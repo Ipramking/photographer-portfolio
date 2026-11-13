@@ -120,6 +120,8 @@ void main(){
   function createTray(canvas, prints, opts) {
     opts = opts || {};
     const reduced = !!opts.reducedMotion;
+    const hold = Number(opts.hold) > 0 ? Number(opts.hold) : STEPS.wash.real;
+    const autoplay = opts.autoplay !== false;
     const gsap = window.gsap;
     let gl = null;
     try {
@@ -324,8 +326,8 @@ void main(){
         .call(() => setStep('fix'))
         .to(state, { safe: 0, duration: STEPS.fix.real, ease: 'power2.inOut' })
         .call(() => setStep('wash'))
-        .to({}, { duration: STEPS.wash.real })
-        .call(() => next());
+        .to({}, { duration: hold })
+        .call(() => autoplay && next());
     }
 
     function next() {
@@ -372,7 +374,7 @@ void main(){
     }
 
     function clock() {
-      const conf = STEPS[step];
+      const conf = step === 'wash' ? Object.assign({}, STEPS.wash, { real: hold }) : STEPS[step];
       const elapsed = Math.min(1, ((paused ? pausedAt : performance.now()) - stepAt) / 1000 / conf.real);
       return conf.from + (step === 'dev' && !reduced ? state.dev : elapsed) * conf.span;
     }

@@ -85,6 +85,20 @@ export async function cloudStorage() {
       return out;
     },
 
+    async getAuth() {
+      await pool.query('CREATE TABLE IF NOT EXISTS portfolio_auth (id INT PRIMARY KEY, data JSONB NOT NULL)');
+      const { rows } = await pool.query('SELECT data FROM portfolio_auth WHERE id = 1');
+      return rows.length ? rows[0].data : null;
+    },
+
+    async setAuth(rec) {
+      await pool.query('CREATE TABLE IF NOT EXISTS portfolio_auth (id INT PRIMARY KEY, data JSONB NOT NULL)');
+      await pool.query(
+        'INSERT INTO portfolio_auth (id, data) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data',
+        [JSON.stringify(rec)],
+      );
+    },
+
     async putFile(name, buf, contentType) {
       const res = await blob.put(`portfolio/${name}`, buf, { access: 'public', contentType, addRandomSuffix: false });
       return res.url;

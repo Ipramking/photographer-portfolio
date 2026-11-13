@@ -22,6 +22,9 @@
 
   const rollIndex = (slug) => S.rolls.findIndex((r) => r.slug === slug);
   let totalFrames = 36;
+  // Site settings from Darkroom → Settings (defaults mirror server/content.mjs).
+  const DEFAULTS = { accent: '#E2341D', preloader: true, cursor: true, smoothScroll: true, heroAutoplay: true, heroHold: 6.5, showStudio: true, showBooking: true, briefEndpoint: '' };
+  let cfg = DEFAULTS;
   // Grease-pencil marks: per-frame `mark` (admin) or roll.marks indices (hand-written content).
   const markOf = (roll, fi) => {
     const fr = roll.frames[fi];
@@ -642,9 +645,26 @@
       const note = val('note');
       const subject = `Shoot enquiry: ${val('kind')}, ${val('where')}, ${val('when')}`;
       const body = `${sentence.textContent.trim()}\n\n${note ? note + '\n\n' : ''}${name}\n${email}`;
-      $('.envelope').classList.add('is-sent');
-      msg.textContent = `Your email app should open now. If it doesn’t, write to ${S.email}.`;
-      window.location.href = `mailto:${S.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      const viaEmail = () => {
+        $('.envelope').classList.add('is-sent');
+        msg.textContent = `Your email app should open now. If it doesn’t, write to ${S.email}.`;
+        window.location.href = `mailto:${S.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      };
+      if (!cfg.briefEndpoint) return viaEmail();
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      msg.textContent = 'Sending your brief…';
+      const fields = { name, email, _replyto: email, _subject: subject, brief: sentence.textContent.trim(), note };
+      SLOTS.forEach(([k]) => (fields[k] = val(k)));
+      fetch(cfg.briefEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(fields) })
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          $('.envelope').classList.add('is-sent');
+          msg.textContent = 'Brief received. You’ll hear back soon.';
+          form.reset();
+        })
+        .catch(() => viaEmail())
+        .finally(() => (btn.disabled = false));
     });
   }
 
@@ -753,7 +773,7 @@
   let cursorHidden = () => {};
 
   function setupCursor() {
-    if (!fine) return;
+    if (!fine || !cfg.cursor) return;
     doc.classList.add('has-cursor');
     let x = -100, y = -100, cx = -100, cy = -100, raf = 0;
     const loop = () => {
@@ -904,6 +924,10 @@
     const num = $('.loader__num');
     const bar = $('.loader__bar');
     if (!el) return Promise.resolve();
+    if (!cfg.preloader) {
+      el.remove();
+      return Promise.race([ready, wait(4000)]);
+    }
     return new Promise((resolve) => {
       const t0 = performance.now();
       let done = false;
@@ -937,7 +961,7 @@
 
   /* ── 12. Smooth scroll ─────────────────────────────────────────────── */
   function setupLenis() {
-    if (!window.Lenis || reduced || !fine) return;
+    if (!window.Lenis || reduced || !fine || !cfg.smoothScroll) return;
     lenis = new window.Lenis({ duration: 1.15, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
     window.__lenis = lenis;
     if (gsap && ST) {
@@ -975,12 +999,47 @@
     return window.SITE;
   }
 
+  function applySettings() {
+    // accent colour: grease-pencil marks, live dot, hold ring, focus rings, underlines
+    if (/^#[0-9a-f]{6}$/i.test(cfg.accent)) {
+      doc.style.setProperty('--safe', cfg.accent);
+      const pencil = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8' preserveAspectRatio='none'><path d='M1 5.2C18 3.4 31 6.4 48 4.6S82 2.8 99 4.4 112 5.6 119 3.6' fill='none' stroke='${cfg.accent}' stroke-width='2.4' stroke-linecap='round'/></svg>`;
+      doc.style.setProperty('--pencil', `url("data:image/svg+xml,${encodeURIComponent(pencil)}")`);
+    }
+    // sections the photographer switched off
+    if (!cfg.showStudio) {
+      $('#studio').hidden = true;
+      $$('a[href="#studio"]').forEach((a) => a.remove());
+    }
+    if (!cfg.showBooking) {
+      $('#commission').hidden = true;
+      $$('.menu a[href="#commission"]').forEach((a) => a.remove());
+      $$('.nav a.pill[href="#commission"]').forEach((a) => {
+        a.href = '#contact';
+        a.textContent = 'Get in touch';
+      });
+    }
+    // search & sharing
+    const seo = S.seo || {};
+    const meta = (sel, attr, value) => {
+      const el = $(sel);
+      if (el && value) el.setAttribute(attr, value);
+    };
+    const desc = seo.description || S.heroLine;
+    meta('meta[name="description"]', 'content', desc);
+    meta('meta[property="og:description"]', 'content', desc);
+    meta('meta[property="og:title"]', 'content', seo.title || `${S.name.first} ${S.name.last} — ${S.role}`);
+    if (seo.image) meta('meta[property="og:image"]', 'content', new URL(seo.image, location.href).href);
+  }
+
   async function boot() {
     S = await loadContent();
     if (!S || !S.rolls) return;
     S.rolls = S.rolls.filter((r) => r.frames && r.frames.length);
     totalFrames = S.rolls.reduce((n, r) => n + r.frames.length, 0) || 36;
-    baseTitle = document.title = `${S.name.first} ${S.name.last} — ${S.role}${S.city ? ', ' + S.city : ''}`;
+    cfg = Object.assign({}, DEFAULTS, S.settings || {});
+    applySettings();
+    baseTitle = document.title = (S.seo && S.seo.title) || `${S.name.first} ${S.name.last} — ${S.role}${S.city ? ', ' + S.city : ''}`;
     if (new URLSearchParams(location.search).has('preview')) document.title = 'Preview · ' + baseTitle;
     fillText();
     renderSheet();
@@ -1002,7 +1061,7 @@
     hero.setAttribute('data-cursor', 'Next print');
 
     const prints = heroPrints();
-    tray = window.createTray ? window.createTray($('.tray'), prints, { reducedMotion: reduced, target: hero }) : null;
+    tray = window.createTray ? window.createTray($('.tray'), prints, { reducedMotion: reduced, target: hero, hold: cfg.heroHold, autoplay: cfg.heroAutoplay }) : null;
     let trayOk = !!tray;
     const trayReady = tray ? tray.ready.catch(() => (trayOk = false)) : Promise.resolve();
     const fonts = document.fonts ? document.fonts.ready : Promise.resolve();

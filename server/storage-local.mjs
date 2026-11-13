@@ -77,6 +77,21 @@ export function localStorage(dataDir) {
       return Promise.all(names.map(async (n) => ({ url: `/uploads/${n}`, time: (await stat(join(uploads, n))).mtimeMs })));
     },
 
+    async getAuth() {
+      try {
+        return JSON.parse(await readFile(join(root, 'auth.json'), 'utf8'));
+      } catch {
+        return null;
+      }
+    },
+
+    async setAuth(rec) {
+      await init();
+      const tmp = join(root, '.auth.tmp');
+      await writeFile(tmp, JSON.stringify(rec));
+      await rename(tmp, join(root, 'auth.json'));
+    },
+
     async putFile(name, buf) {
       await init();
       await writeFile(join(uploads, name), buf);

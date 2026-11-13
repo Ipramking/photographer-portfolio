@@ -24,7 +24,10 @@
     profile: ['04', 'Profile & contact'],
     brief: ['05', 'Booking form'],
     history: ['06', 'History'],
+    settings: ['07', 'Settings'],
   };
+  const DEFAULTS = { accent: '#E2341D', preloader: true, cursor: true, smoothScroll: true, heroAutoplay: true, heroHold: 6.5, showStudio: true, showBooking: true, briefEndpoint: '' };
+  const ACCENTS = [['#E2341D', 'Safelight red'], ['#D98A1F', 'Amber'], ['#C2185B', 'Magenta'], ['#2F6FED', 'Cyanotype blue'], ['#2E8B57', 'Darkroom green'], ['#EAE5DA', 'Paper']];
   const BRIEF = [
     ['kind', 'Type of shoot', 'portrait, editorial, wedding…'],
     ['forWhom', 'Who it’s for', 'myself, a brand, a magazine…'],
@@ -42,6 +45,7 @@
     roll: null, // index of the roll being edited
     uploads: [], // { key, roll, name, p, preview }
     autoSlug: new WeakSet(),
+    session: {},
   };
 
   /* ── api ───────────────────────────────────────────────────────────── */
@@ -110,6 +114,8 @@
     d.studio.services = d.studio.services || [];
     d.brief = d.brief || {};
     BRIEF.forEach(([k]) => (d.brief[k] = d.brief[k] || []));
+    d.settings = Object.assign({}, DEFAULTS, d.settings || {});
+    d.seo = Object.assign({ title: '', description: '', image: '' }, d.seo || {});
     return d;
   }
   const snapshot = () => JSON.stringify(S.data);
@@ -309,7 +315,7 @@
     $('.js-site-name').textContent = `${S.data.name.first} ${S.data.name.last}`;
     const view = $('.js-view');
     const scroll = window.scrollY;
-    view.innerHTML = editing ? rollEditor(S.roll) : { rolls: rollsView, hero: heroView, studio: studioView, profile: profileView, brief: briefView, history: historyView }[S.view]();
+    view.innerHTML = editing ? rollEditor(S.roll) : { rolls: rollsView, hero: heroView, studio: studioView, profile: profileView, brief: briefView, history: historyView, settings: settingsView }[S.view]();
     window.scrollTo(0, scroll);
     if (S.view === 'history') loadHistory();
     updateStatus();
@@ -507,8 +513,7 @@
       <div class="section"><div class="section__head"><div><h3>Contact</h3><p>Booking briefs are sent to this address.</p></div></div>
         <div class="grid">${field('Email', 'email', { type: 'email', placeholder: 'hello@yourname.com' })}</div>
         <div class="rows" style="margin-top:18px">${socials}</div>
-        <button class="btn btn--ghost btn--sm add" data-act="social-add">+ Add a link</button></div>
-      <div class="section"><label class="toggle"><input type="checkbox" data-bind-bool="demo" ${S.data.demo ? 'checked' : ''}><span>Show the “stand-in photographs” note in the footer<small>Turn this off once all the photographs on the site are yours.</small></span></label></div>`;
+        <button class="btn btn--ghost btn--sm add" data-act="social-add">+ Add a link</button></div>`;
   }
 
   function briefView() {
@@ -517,6 +522,61 @@
       <div class="section"><div class="grid grid--3">${BRIEF.map(
         ([k, label, ph]) => `<label class="field"><span class="mono">${esc(label)}</span><textarea data-bind-lines="brief.${k}" rows="6" placeholder="${esc(ph)}">${esc((B[k] || []).join('\n'))}</textarea></label>`,
       ).join('')}</div></div>`;
+  }
+
+  const toggle = (path, label, hint) =>
+    `<label class="toggle"><input type="checkbox" data-bind-bool="${path}" ${getPath(path) ? 'checked' : ''}><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span></label>`;
+
+  function settingsView() {
+    const st = S.data.settings;
+    const seo = S.data.seo;
+    const accent = String(st.accent || DEFAULTS.accent).toUpperCase();
+    const swatches = ACCENTS.map(
+      ([hex, name]) => `<button type="button" class="swatch ${accent === hex ? 'is-on' : ''}" data-act="accent" data-v="${hex}" style="--c:${hex}" aria-pressed="${accent === hex}"><span></span>${esc(name)}</button>`,
+    ).join('');
+    const custom = !ACCENTS.some(([hex]) => hex === accent);
+    const picker = allFrames()
+      .map((x) => `<button type="button" class="${seo.image === x.f.src ? 'is-on is-picked' : ''}" data-act="seo-image" data-src="${esc(x.f.src)}" aria-pressed="${seo.image === x.f.src}" aria-label="${esc(x.f.alt || 'Frame')}"><img src="${esc(src(x.f.sm))}" alt="" loading="lazy"></button>`)
+      .join('');
+    return `<p class="lede">How the site looks and behaves. These go live when you press Publish, except your password, which changes straight away.</p>
+      <div class="section"><div class="section__head"><div><h3>Look &amp; feel</h3><p>The accent colours the grease-pencil marks, the live darkroom dot, the hold ring and the booking-form underlines.</p></div></div>
+        <div class="swatches">${swatches}<label class="swatch swatch--custom ${custom ? 'is-on' : ''}"><input type="color" data-bind="settings.accent" value="${esc(accent.toLowerCase())}" aria-label="Custom accent colour"><span style="--c:${esc(accent)}"></span>Custom</label></div>
+        <div class="toggles">
+          ${toggle('settings.preloader', 'Loading screen', 'The film counter (00 → 36) while the first print loads.')}
+          ${toggle('settings.cursor', 'Custom cursor & labels', 'Desktop only. Turn off to use the normal mouse pointer.')}
+          ${toggle('settings.smoothScroll', 'Smooth scrolling', 'Desktop only. The gliding scroll feel.')}
+        </div></div>
+      <div class="section"><div class="section__head"><div><h3>Hero tray</h3><p>Choose the prints themselves in Hero tray.</p></div></div>
+        <div class="toggles">${toggle('settings.heroAutoplay', 'Develop the next print automatically', 'Turn off to keep one print in the tray until a visitor clicks.')}</div>
+        <label class="field" style="margin-top:18px;max-width:440px"><span class="mono">Seconds each finished print stays</span>
+          <span class="range"><input type="range" min="3" max="20" step="0.5" value="${Number(st.heroHold) || 6.5}" data-bind-num="settings.heroHold"><output>${Number(st.heroHold) || 6.5}s</output></span></label></div>
+      <div class="section"><div class="section__head"><div><h3>Sections</h3><p>Hide a section without losing what’s in it.</p></div></div>
+        <div class="toggles">
+          ${toggle('settings.showStudio', 'Show the Studio section', 'Portrait, manifesto, facts and services.')}
+          ${toggle('settings.showBooking', 'Show the booking form', 'When hidden, “Book a shoot” becomes “Get in touch”.')}
+        </div></div>
+      <div class="section"><div class="section__head"><div><h3>Booking delivery</h3><p>Where finished briefs go.</p></div></div>
+        ${field('Form service endpoint (optional)', 'settings.briefEndpoint', { type: 'url', placeholder: 'https://formspree.io/f/abcdwxyz', hint: 'Leave empty and the brief opens in the visitor’s own email app, addressed to ' + (S.data.email || 'your email') + '. Paste a Formspree (or similar) endpoint to receive briefs directly.' })}</div>
+      <div class="section"><div class="section__head"><div><h3>Search &amp; sharing</h3><p>How the site appears in Google results and browser tabs.</p></div></div>
+        <div class="grid">
+          ${field('Browser title', 'seo.title', { placeholder: `${S.data.name.first} ${S.data.name.last} — ${S.data.role}`, hint: 'Leave empty to use your name and role.' })}
+          ${field('Description', 'seo.description', { area: true, rows: 2, placeholder: S.data.heroLine, hint: 'About 150 characters. Leave empty to use the hero line.' })}
+        </div>
+        <p class="mono" style="margin:22px 0 10px;color:rgba(13,12,10,.55)">Share image${seo.image ? '' : ' · none chosen'}</p>
+        <div class="picker">${picker}</div></div>
+      <div class="section"><div class="section__head"><div><h3>Footer</h3></div></div>
+        <div class="toggles">${toggle('demo', 'Show the “stand-in photographs” note', 'Turn this off once all the photographs on the site are yours.')}</div></div>
+      <div class="section"><div class="section__head"><div><h3>Password &amp; security</h3><p>${S.session.custom ? 'You’re using your own password.' : 'You’re still using the password your developer set up. Choose your own.'} This changes immediately and signs out other devices.</p></div></div>
+        <form class="grid grid--3 js-password" autocomplete="on">
+          <input type="text" name="username" value="darkroom" autocomplete="username" hidden>
+          <label class="field"><span class="mono">Current password</span><input type="password" name="current" autocomplete="current-password" required></label>
+          <label class="field"><span class="mono">New password</span><input type="password" name="next" autocomplete="new-password" minlength="10" required></label>
+          <label class="field"><span class="mono">Repeat new password</span><input type="password" name="confirm" autocomplete="new-password" minlength="10" required></label>
+          <div class="span-all" style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn btn--ink" type="submit">Change password</button><button class="btn btn--ghost" type="button" data-act="signout-all">Sign out on all other devices</button></div>
+        </form></div>
+      <div class="section"><div class="section__head"><div><h3>Backup</h3><p>Download everything you’ve written, plus every photo link, as one file. Or load a backup into the editor, then publish it.</p></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn btn--ghost" data-act="export">Download backup</button>
+          <label class="btn btn--ghost" style="cursor:pointer">Load a backup<input type="file" accept="application/json,.json" hidden data-act="import"></label></div></div>`;
   }
 
   function historyView() {
@@ -564,6 +624,11 @@
       changed();
     } else if (t.dataset.bindLines) {
       setPath(t.dataset.bindLines, t.value.split('\n').map((s) => s.trim()).filter(Boolean));
+      changed();
+    } else if (t.dataset.bindNum) {
+      setPath(t.dataset.bindNum, Number(t.value));
+      const out = t.closest('.field').querySelector('output');
+      if (out) out.textContent = t.value + 's';
       changed();
     } else if (t.dataset.bindBool) {
       setPath(t.dataset.bindBool, t.checked);
@@ -701,6 +766,31 @@
         S.data.socials.push({ label: '', url: '' });
         changed(true);
         break;
+      case 'accent':
+        S.data.settings.accent = el.dataset.v;
+        changed(true);
+        break;
+      case 'seo-image':
+        S.data.seo.image = S.data.seo.image === el.dataset.src ? '' : el.dataset.src;
+        changed(true);
+        break;
+      case 'signout-all':
+        if (confirm('Sign out every other browser and phone that is signed in to Darkroom?'))
+          api('/api/admin/signout-all', { method: 'POST' })
+            .then(() => toast('Done. Only this browser is still signed in.'))
+            .catch((err) => toast(err.message, true));
+        break;
+      case 'export': {
+        const blob = new Blob([JSON.stringify(S.data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'darkroom-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        break;
+      }
       case 'history-load':
         api(`/api/admin/history/${el.dataset.v}`)
           .then(({ data }) => {
@@ -731,6 +821,18 @@
       t.value = '';
     } else if (t.dataset.act === 'pick-portrait') {
       if (t.files[0]) addPhotos([t.files[0]], { type: 'portrait' });
+      t.value = '';
+    } else if (t.dataset.act === 'import' && t.files[0]) {
+      t.files[0]
+        .text()
+        .then((txt) => {
+          const json = JSON.parse(txt);
+          if (!json || !Array.isArray(json.rolls)) throw new Error('bad');
+          S.data = normalize(json);
+          changed(true);
+          toast('Backup loaded into the editor. Check it, then publish.');
+        })
+        .catch(() => toast('That file isn’t a Darkroom backup.', true));
       t.value = '';
     } else if (t.tagName === 'SELECT' && t.dataset.bind) {
       onInput(e);
@@ -882,6 +984,24 @@
     document.addEventListener('input', onInput);
     document.addEventListener('change', onChange);
     document.addEventListener('click', onClick);
+    document.addEventListener('submit', async (e) => {
+      const f = e.target.closest('.js-password');
+      if (!f) return;
+      e.preventDefault();
+      const current = f.elements.namedItem('current').value;
+      const next = f.elements.namedItem('next').value;
+      const again = f.elements.namedItem('confirm').value;
+      if (next !== again) return toast('The new passwords don’t match.', true);
+      if (next.length < 10) return toast('Use at least 10 characters.', true);
+      try {
+        await api('/api/admin/password', { method: 'POST', body: { current, next } });
+        S.session.custom = true;
+        render();
+        toast('Password changed. Other devices have been signed out.');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
     view.addEventListener('dragstart', onDragStart);
     view.addEventListener('dragover', onDragOver);
     view.addEventListener('dragleave', onDragLeave);
@@ -935,6 +1055,7 @@
       msg.textContent = 'Set ADMIN_PASSWORD on the server (in .env locally, or in Vercel’s environment variables) to enable sign-in.';
       return;
     }
+    S.session = session;
     if (session.authed) {
       try {
         await loadEditor();

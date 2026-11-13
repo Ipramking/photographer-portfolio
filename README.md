@@ -31,8 +31,14 @@ Sign in with `ADMIN_PASSWORD`. Then:
 | **Profile & contact** | Name, role, hero line, city, time zone (for the live clock), email, social links, the stand-in photo note. |
 | **Booking form** | The options for each dropdown in the booking sentence. |
 | **History** | The last 30 published versions; load one and republish to restore it. |
+| **Settings** | Accent colour, loading screen, custom cursor, smooth scrolling, hero auto-advance and timing, show or hide Studio and the booking form, booking delivery (email app or a Formspree-style endpoint), browser title, description and share image, the stand-in note, **change password**, sign out other devices, download or load a backup. |
 
 Changes stay a private draft until **Publish** (Ctrl/⌘+S). **Preview** opens the site with the draft, in your browser only. If the browser closes, the draft is kept.
+
+### Passwords
+
+`ADMIN_PASSWORD` is the first password. Once the photographer sets their own in **Settings**, only theirs works. It's stored as a scrypt hash, and changing it signs out every other device.
+If they forget it, set `ADMIN_PASSWORD_RESET=true` on the server. `ADMIN_PASSWORD` then works again, and they can set a new one. Remove the variable afterwards.
 
 ## Deploy to Vercel
 

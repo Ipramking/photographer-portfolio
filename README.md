@@ -13,7 +13,7 @@ Research behind the design: Awwwards photography winners and honourable mentions
 
 ```bash
 cp .env.example .env        # then set ADMIN_PASSWORD in .env
-node server.mjs             # http://localhost:5173  ·  admin at /admin
+node local-server.mjs             # http://localhost:5173  ·  admin at /admin
 ```
 
 Requires Node 20 or newer, with no install step for local use. Content and uploads are saved to `./data`.
@@ -48,7 +48,7 @@ If they forget it, set `ADMIN_PASSWORD_RESET=true` on the server. `ADMIN_PASSWOR
 4. Redeploy, open `/admin`, sign in and publish once. The live site picks up changes within about 20 seconds (CDN cache).
 
 Text is stored as versioned JSON rows in Neon (`portfolio_content`). Photographs go to Vercel Blob under `portfolio/`. Uploads that no kept version uses are cleaned up after a day.
-To host anywhere else, run `node server.mjs` on a host with a persistent disk (set `DATA_DIR`).
+To host anywhere else, run `node local-server.mjs` on a host with a persistent disk (set `DATA_DIR`).
 
 ## Before launch
 
@@ -65,7 +65,7 @@ js/tray.js                  the WebGL developing tray
 js/app.js                   everything else on the site
 admin/                      Darkroom: index.html, admin.css, admin.js
 server/                     API: content sanitiser, auth, local + cloud storage
-server.mjs                  local / self-hosted server
+local-server.mjs                local / self-hosted server
 api/index.mjs, vercel.json  Vercel function + routing
 tools/shoot.mjs             headless-Chrome screenshots + QA (dev only)
 vendor/                     gsap 3.12.5, ScrollTrigger, lenis 1.1.20

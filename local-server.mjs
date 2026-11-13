@@ -1,5 +1,5 @@
 // Local / self-hosted server: the static site, /admin, /uploads and the /api layer.
-//   node server.mjs            (reads .env if present; PORT defaults to 5173)
+//   node local-server.mjs            (reads .env if present; PORT defaults to 5173)
 import http from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
@@ -38,7 +38,7 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 // Never serve server code, data or secrets as static files.
-const PRIVATE = /^\/(server|data|node_modules|tools|api|docs)(\/|$)|^\/(\.env.*|server\.mjs|package(-lock)?\.json|vercel\.json)$|\/\./;
+const PRIVATE = /^\/(server|data|node_modules|tools|api|docs)(\/|$)|^\/(\.env.*|local-server\.mjs|package(-lock)?\.json|vercel\.json)$|\/\./;
 
 async function serveFile(res, file, cache) {
   const info = await stat(file).catch(() => null);

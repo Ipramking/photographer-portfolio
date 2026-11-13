@@ -6,8 +6,8 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
-    "dev": "node server.mjs",
-    "start": "node server.mjs",
+    "dev": "node local-server.mjs",
+    "start": "node local-server.mjs",
     "shoot": "node tools/shoot.mjs http://localhost:5173/ shots"
   },
   "dependencies": {

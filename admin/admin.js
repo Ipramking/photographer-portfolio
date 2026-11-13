@@ -1046,7 +1046,7 @@
       session = await api('/api/session');
     } catch (e) {
       $('#login').hidden = false;
-      msg.textContent = 'The admin needs the site’s server: run “node server.mjs” locally, or deploy to Vercel.';
+      msg.textContent = 'The admin needs the site’s server: run “node local-server.mjs” locally, or deploy to Vercel.';
       form.querySelector('button').disabled = true;
       return;
     }
